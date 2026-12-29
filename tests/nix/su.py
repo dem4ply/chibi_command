@@ -1,5 +1,4 @@
 from unittest import TestCase
-from chibi_command import Command
 from chibi_command.nix import Su
 from chibi_command.archlinux.yay import Yay
 
