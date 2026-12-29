@@ -17,3 +17,8 @@ class Test_yay( TestCase ):
         yay = Yay.install( 'python-chibi', 'python-chibi-command' )
         expected = 'yay -S python-chibi python-chibi-command'
         self.assertEqual( yay.preview(), expected )
+
+    def test_install_no_confirm_should_be_expected( self ):
+        yay = Yay.no_confirm().install( "python-chibi-command" )
+        expected = 'yay --noconfirm -S python-chibi-command'
+        self.assertEqual( yay.preview(), expected )
