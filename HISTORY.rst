@@ -3,6 +3,12 @@ History
 =======
 
 ********************
+2.9.0 ( 2026-12-29 )
+********************
+
+* se agrego el comando su para ejecutar comandos usando otro usuario
+
+********************
 2.8.0 ( 2026-08-07 )
 ********************
 
