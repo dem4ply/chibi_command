@@ -49,7 +49,8 @@ class Test_makepkg_no_confirm( TestCase ):
         command = Makepkg.no_confirm()
         self.assertEqual( command.preview(), 'makepkg --noconfirm' )
 
-    def test_when_call_as_instance_method_should_add_the_no_confirm_flag( self ):
+    def test_when_call_as_instance_method_should_add_the_no_confirm_flag(
+            self ):
         command = Makepkg()
         command.no_confirm()
         self.assertEqual( command.preview(), 'makepkg --noconfirm' )
