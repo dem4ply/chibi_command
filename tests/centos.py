@@ -29,6 +29,12 @@ class Test_iptables( TestCase ):
         self.assertEqual(
             "iptables --numeric", result.preview() )
 
+    def test_comment( self ):
+        result = Iptables.comment( "create with chibi command" )
+        self.assertEqual(
+            "iptables --match comment --comment create with chibi command",
+            result.preview() )
+
     def test_append( self ):
         result = Iptables.table( 'nat' ).append( "PREROUTING" )
         self.assertEqual(

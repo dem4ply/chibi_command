@@ -210,6 +210,15 @@ class Iptables( Command ):
         return self
 
     @Chibi_hybrid
+    def comment( cls, text ):
+        return cls().comment( text )
+
+    @comment.instancemethod
+    def comment( self, text ):
+        self.add_args( '--match', 'comment', '--comment', text )
+        return self
+
+    @Chibi_hybrid
     def protocol( cls, protocol ):
         return cls( protocol=protocol )
 
