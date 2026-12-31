@@ -2,6 +2,14 @@
 History
 =======
 
+*********************
+2.10.0 ( 2026-12-30 )
+*********************
+
+* se agrego un mock a las pruebas de ping para que sean mas rapidaas
+* se agrego un parser a los list de iptable
+* se prepara futuro movimiento de centos a network para iptable
+
 ********************
 2.9.1 ( 2026-12-29 )
 ********************
