@@ -11,7 +11,23 @@ class Test_iptables( TestCase ):
     def test_list( self ):
         result = Iptables.list()
         self.assertEqual(
-            "iptables --list", result.preview() )
+            "iptables --list --numeric --line-numbers --verbose --exact",
+            result.preview() )
+
+    def test_verbose( self ):
+        result = Iptables.verbose()
+        self.assertEqual(
+            "iptables --verbose", result.preview() )
+
+    def test_exact( self ):
+        result = Iptables.exact()
+        self.assertEqual(
+            "iptables --exact", result.preview() )
+
+    def test_numeric( self ):
+        result = Iptables.numeric()
+        self.assertEqual(
+            "iptables --numeric", result.preview() )
 
     def test_append( self ):
         result = Iptables.table( 'nat' ).append( "PREROUTING" )

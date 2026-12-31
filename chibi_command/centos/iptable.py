@@ -1,8 +1,115 @@
+import re
+from chibi_atlas import Chibi_atlas
+from chibi.snippet.iter import chunk_each
 from chibi_hybrid.chibi_hybrid import Chibi_hybrid
-from chibi_command import Command
+from chibi_command import Command, Command_result
 
 
 __all__ = [ 'Iptables', 'Firewall_cmd' ]
+
+chain_pattern = re.compile(
+    r"^Chain (?P<name>\S+) \("
+    r"(?:policy (?P<policy>\S+)"
+    r"(?: (?P<packets>\d+[KMGT]?) packets, "
+    r"(?P<bytes>\d+[KMGT]?) bytes)?"
+    r"|(?P<references>\d+) references)\)$"
+)
+
+extra_comment_pattern = re.compile( r"/\* (.*?) \*/" )
+extra_log_prefix_pattern = re.compile( r'prefix [`"](.*?)["\']' )
+
+extra_value_patterns = {
+    'protocol': r"(tcp|udp)(?!\S)",
+    'dport': r"dpts?:(\S+)",
+    'sport': r"spts?:(\S+)",
+    'to': r"to:(\S+)",
+    'redir_ports': r"redir ports (\S+)",
+    'reject_with': r"reject-with (\S+)",
+    'icmp_type': r"icmptype (\d+)",
+}
+
+extra_list_patterns = {
+    'state': r"(?<!\S)state (\S+)",
+    'ctstate': r"ctstate (\S+)",
+}
+
+
+class Iptables_list_result( Command_result ):
+    def parse_result( self ):
+        result = Chibi_atlas()
+        lines = self.result.splitlines()
+        lines = map( str.strip, lines )
+        lines = filter( bool, lines )
+        lines = list( lines )
+        c = chunk_each( lines, lambda x: x.startswith( "Chain " ) )
+        for chunk in c:
+            match = chain_pattern.match( chunk[0] )
+            chain = Chibi_atlas()
+            name = match[ "name" ]
+            result[ name ] = chain
+            if match[ 'policy' ]:
+                policy = match[ "policy" ]
+                bits = int( match[ "bytes" ] )
+                packets = int( match[ "packets" ] )
+                chain[ policy ] = Chibi_atlas(
+                    {
+                        "bytes": bits,
+                        "packets": packets,
+                    }
+                )
+            else:
+                chain[ "references" ] = int( match[ "references" ] )
+
+            columns = chunk[1].split()
+            chain[ "rules" ] = [
+                self.parse_rule( line, columns ) for line in chunk[2:] ]
+            result[ match[ "name" ] ] = chain
+        self.result = result
+
+    def parse_rule( self, line, columns ):
+        tokens = line.split()
+        opt = columns.index( "opt" )
+        # regla sin target: la columna viene vacía
+        if len( tokens ) <= opt or tokens[ opt ] not in ( "--", "-f", "!f" ):
+            tokens.insert( columns.index( "target" ), None )
+        rule = Chibi_atlas( dict( zip( columns, tokens ) ) )
+        for key in ( "num", "pkts", "bytes" ):
+            rule[ key ] = int( rule[ key ] )
+        extra = " ".join( tokens[ len( columns ): ] )
+        rule.extra = self.parse_extra( extra )
+        if 'prot' in rule:
+            rule.protocol = rule.pop( 'prot' )
+
+        return rule
+
+    def parse_extra( self, raw ):
+        result = Chibi_atlas( { 'raw': raw } )
+        text = raw
+        comments = (
+            ( 'comment', extra_comment_pattern ),
+            ( 'log_prefix', extra_log_prefix_pattern ),
+        )
+        for key, pattern in comments:
+            match = pattern.search( text )
+            if match:
+                result[ key ] = match[1]
+                text = text[ :match.start() ] + text[ match.end(): ]
+
+        for key, pattern in extra_value_patterns.items():
+            match = re.search( r"(?<!\S)" + pattern, text )
+            if match:
+                result[ key ] = match[1]
+
+        for key, pattern in extra_list_patterns.items():
+            match = re.search( pattern, text )
+            if match:
+                result[ key ] = match[1].split( ',' )
+        if 'to' in result:
+            host, trash, port = result.to.partition( ':' )
+            result.to = Chibi_atlas( { 'host': host } )
+            if port:
+                result.to.port = port
+        return result
 
 
 class Iptables( Command ):
@@ -30,8 +137,15 @@ class Iptables( Command ):
     @Chibi_hybrid
     def list( cls, chain=None ):
         if chain:
-            return cls( '--list', chain )
-        return cls( '--list' )
+            result = cls(
+                '--list', chain, result_class=Iptables_list_result,
+                captive=True )
+        else:
+            result = cls(
+                '--list', result_class=Iptables_list_result,
+                captive=True )
+        result.numeric().line_numbers().verbose().exact()
+        return result
 
     @list.instancemethod
     def list( self, chain, ):
@@ -66,6 +180,33 @@ class Iptables( Command ):
     @line_numbers.instancemethod
     def line_numbers( self ):
         self.add_args( '--line-numbers' )
+        return self
+
+    @Chibi_hybrid
+    def numeric( cls ):
+        return cls( '--numeric' )
+
+    @numeric.instancemethod
+    def numeric( self ):
+        self.add_args( '--numeric' )
+        return self
+
+    @Chibi_hybrid
+    def verbose( cls ):
+        return cls( '--verbose' )
+
+    @verbose.instancemethod
+    def verbose( self ):
+        self.add_args( '--verbose' )
+        return self
+
+    @Chibi_hybrid
+    def exact( cls ):
+        return cls( '--exact' )
+
+    @exact.instancemethod
+    def exact( self ):
+        self.add_args( '--exact' )
         return self
 
     @Chibi_hybrid
@@ -110,7 +251,7 @@ class Iptables( Command ):
     def to_destination( cls, ip, port=None ):
         if port is not None:
             ip = f"{ip}:{port}"
-        return cls( **{ 'to-destination': port } )
+        return cls( **{ 'to-destination': ip } )
 
     @to_destination.instancemethod
     def to_destination( self, ip, port=None):
