@@ -271,6 +271,24 @@ class Iptables( Command ):
         self.add_args( **kw )
         return self
 
+    @Chibi_hybrid
+    def destination( cls, ip ):
+        return cls( destination=ip )
+
+    @destination.instancemethod
+    def destination( self, ip ):
+        self.add_args( destination=ip )
+        return self
+
+    @Chibi_hybrid
+    def source( cls, source ):
+        return cls( source=source )
+
+    @source.instancemethod
+    def source( self, source ):
+        self.add_args( source=source )
+        return self
+
 
 class Firewall_cmd( Command ):
     command = "firewall-cmd"

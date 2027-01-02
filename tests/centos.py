@@ -89,10 +89,31 @@ class Test_iptables( TestCase ):
             "--to-destination 127.0.0.1:8000",
             result.preview() )
 
+    def test_source( self ):
+        result = Iptables.table( 'nat' ).append( "PREROUTING")
+        result.source( '127.0.0.0/8' )
+        self.assertEqual(
+            "iptables --table nat --append PREROUTING --source 127.0.0.0/8",
+            result.preview() )
+
     def test_delete( self ):
         result = Iptables.table( 'nat' ).delete()
         self.assertEqual(
             "iptables --table nat --delete", result.preview() )
+
+    def test_to_destination_should_be_expected( self ):
+        result = Iptables.table( 'nat' ).append( "OUTPUT")
+        result = result.protocol( 'tcp' )
+        result.destination( '127.0.0.1' ).destination_port( 8000 )
+        result.jump( 'DNAT' )
+        result.to_destination( "10.0.0.1", 8000 )
+        self.assertEqual(
+            "iptables --table nat --append OUTPUT "
+            "--protocol tcp"
+            " --destination 127.0.0.1"
+            " --destination-port 8000 --jump DNAT "
+            "--to-destination 10.0.0.1:8000",
+            result.preview() )
 
 
 class Test_firewall_cmd( TestCase ):
